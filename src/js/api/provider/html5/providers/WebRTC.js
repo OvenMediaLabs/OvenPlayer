@@ -87,6 +87,52 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
                 webrtcLoader = null;
             }
 
+            // Receivers that already have the SEI parser, so it is attached only once.
+            const parsedReceivers = [];
+
+            // Parses SEI from the encoded video frames of the receiver (parseStream option).
+            // The transform only sees frames when it is attached before the remote description
+            // that completes the negotiation is applied. WebRTCLoader applies the server's offer
+            // first, so ontrack (loadCallback) is early enough. WHEPLoader applies the server's
+            // answer, so it calls this before that, right after creating the receiver.
+            const attachStreamParser = function (receiver) {
+
+                if (!playerConfig.getConfig().parseStream.enabled || parsedReceivers.indexOf(receiver) >= 0) {
+                    return;
+                }
+
+                parsedReceivers.push(receiver);
+
+                const blob = new Blob([workerScript], { type: 'application/javascript' });
+                const url = URL.createObjectURL(blob);
+                const worker = new Worker(url);
+
+                if ('RTCRtpScriptTransform' in window) {
+
+                    receiver.transform = new RTCRtpScriptTransform(worker);
+
+                } else {
+
+                    const { readable, writable } = receiver.createEncodedStreams();
+
+                    worker.postMessage({
+                        action: 'rtctransform',
+                        readable,
+                        writable
+                    }, [readable, writable]);
+                }
+
+                worker.addEventListener('message', (event) => {
+
+                    if (event.data.action === 'sei') {
+                        that.trigger(CONTENT_META_DATA, {
+                            ...event.data.data,
+                            type: CONTENT_META_DATA_TYPE_SEI,
+                        });
+                    }
+                });
+            };
+
             const loadCallback = function (e) {
 
                 if (element.srcObject) {
@@ -118,37 +164,7 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
                 }
 
                 if (e.receiver.track.kind === 'video') {
-
-                    if (playerConfig.getConfig().parseStream.enabled) {
-                        const blob = new Blob([workerScript], { type: 'application/javascript' });
-                        const url = URL.createObjectURL(blob);
-                        const worker = new Worker(url);
-
-                        if ('RTCRtpScriptTransform' in window) {
-
-                            e.receiver.transform = new RTCRtpScriptTransform(worker);
-
-                        } else {
-
-                            const { readable, writable } = e.receiver.createEncodedStreams();
-
-                            worker.postMessage({
-                                action: 'rtctransform',
-                                readable,
-                                writable
-                            }, [readable, writable]);
-                        }
-
-                        worker.addEventListener('message', (event) => {
-
-                            if (event.data.action === 'sei') {
-                                that.trigger(CONTENT_META_DATA, {
-                                    ...event.data.data,
-                                    type: CONTENT_META_DATA_TYPE_SEI,
-                                });
-                            }
-                        });
-                    }
+                    attachStreamParser(e.receiver);
                 }
             };
 
@@ -183,7 +199,9 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
                 internalErrorCallback,
                 errorTrigger,
                 playerConfig,
-                spec
+                spec,
+                // Used by WHEPLoader only. WebRTCLoader ignores it.
+                attachStreamParser
             );
 
             connectionStartTime = performance.now();

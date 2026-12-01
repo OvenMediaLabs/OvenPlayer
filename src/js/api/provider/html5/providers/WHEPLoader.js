@@ -46,7 +46,8 @@ const WHEPLoader = function (provider,
     internalErrorCallback,
     errorTrigger,
     playerConfig,
-    spec) {
+    spec,
+    attachStreamParser) {
 
     const that = {};
 
@@ -439,7 +440,14 @@ const WHEPLoader = function (provider,
         // 4.3.6: receive-only, one audio and one video m-section. The server rejects (port 0)
         // the kind it does not have, e.g. the video m-section for an audio-only stream (4.3.4).
         peerConnection.addTransceiver('audio', { direction: 'recvonly' });
-        peerConnection.addTransceiver('video', { direction: 'recvonly' });
+        const videoTransceiver = peerConnection.addTransceiver('video', { direction: 'recvonly' });
+
+        // The SEI parser (an encoded-frame transform) must be attached before the answer is
+        // applied, or frames bypass it. ontrack fires while the answer is applied, which is
+        // too late, so attach it here. loadCallback skips a receiver that already has it.
+        if (attachStreamParser) {
+            attachStreamParser(videoTransceiver.receiver);
+        }
 
         peerConnection.onicecandidate = function (e) {
 
