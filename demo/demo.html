@@ -646,6 +646,49 @@
                       >Delay (Second)</label>
                     </div>
                   </fieldset>
+                  <fieldset class="mt-3">
+                    <div class="form-check mb-2">
+                      <input
+                        class="form-check-input"
+                        type="checkbox"
+                        value=""
+                        id="httpHeadersCheck"
+                        v-model="httpHeadersCheck"
+                      />
+                      <label
+                        class="form-check-label"
+                        for="httpHeadersCheck"
+                      >
+                        HTTP Headers (WHEP)
+                      </label>
+                      <a
+                        href="https://docs.ovenplayer.com/initialization#webrtcconfig.httpheaders"
+                        class="ms-1"
+                        target="_blank"
+                      >
+                        <i class="fas fa-external-link-alt"></i>
+                      </a>
+                    </div>
+                    <div class="form-outline ms-4">
+                      <textarea
+                        :disabled="!httpHeadersCheck"
+                        id="httpHeadersInput"
+                        class="form-control active"
+                        rows="3"
+                        placeholder='{"Authorization": "Bearer your_token"}'
+                        v-model="httpHeadersInput"
+                        @change="changeHttpHeaders"
+                      ></textarea>
+                      <label
+                        class="form-label"
+                        for="httpHeadersInput"
+                      >Headers (JSON)</label>
+                    </div>
+                    <div
+                      class="form-text text-danger ms-4"
+                      v-if="httpHeadersError"
+                    >{{httpHeadersError}}</div>
+                  </fieldset>
                 </div>
                 <div class="col-lg-4 border-start border-2 mb-3 mb-lg-0">
                   <!--HLS Config -->
@@ -1856,7 +1899,11 @@
           hlsVersionSelect: HLS_VERSIONS.indexOf(demoOption.hlsVersion) < 0 ? 'custom' : demoOption.hlsVersion,
           hlsVersionInput: demoOption.hlsVersion,
           hlsVersionMessage: null,
-          hlsVersionError: false
+          hlsVersionError: false,
+          httpHeadersInput: (playerOption.webrtcConfig && playerOption.webrtcConfig.httpHeaders)
+            ? JSON.stringify(playerOption.webrtcConfig.httpHeaders, null, 2)
+            : '',
+          httpHeadersError: null
         }
       },
       methods: {
@@ -1875,7 +1922,23 @@
             protocol = "webrtc";
           } else if (url.indexOf('http:') === 0 || url.indexOf('https:') === 0) {
 
-            if (url.indexOf('.m3u8') > 0) {
+            // A WHEP endpoint is a plain http(s) URL, so it is recognised by convention:
+            // a path ending in /whep (MediaMTX and others) or ?direction=whep (OME).
+            let isWhep = false;
+
+            try {
+              const parsedUrl = new URL(url);
+
+              isWhep = /\/whep\/?$/.test(parsedUrl.pathname)
+                || parsedUrl.searchParams.get('direction') === 'whep';
+            } catch (error) {
+              isWhep = false;
+            }
+
+            if (isWhep) {
+
+              protocol = "whep";
+            } else if (url.indexOf('.m3u8') > 0) {
 
               protocol = "hls";
 
@@ -2105,6 +2168,33 @@
 
           this.applyHlsVersion(this.hlsVersionSelect);
         },
+        changeHttpHeaders: function () {
+
+          const text = (this.httpHeadersInput || '').trim();
+          let headers = {};
+
+          if (text) {
+
+            try {
+              headers = JSON.parse(text);
+            } catch (error) {
+              this.httpHeadersError = 'Invalid JSON';
+              return;
+            }
+
+            if (!_.isObject(headers) || _.isArray(headers)
+              || !_.every(_.values(headers), _.isString)) {
+
+              this.httpHeadersError = 'Enter an object of string values, e.g. {"Authorization": "Bearer your_token"}';
+              return;
+            }
+          }
+
+          this.httpHeadersError = null;
+          this.playerOption.webrtcConfig.httpHeaders = headers;
+          this.unLoadPlayer(true);
+          this.makePermanentLink();
+        },
         changeHlsVersion: function () {
 
           this.applyHlsVersion((this.hlsVersionInput || '').trim() || DEFAULT_HLS_VERSION);
@@ -2192,6 +2282,33 @@
               this.unLoadPlayer(true);
               this.makePermanentLink();
             }
+          }
+        },
+        httpHeadersCheck: {
+          get: function () {
+
+            return !!(this.playerOption.webrtcConfig && this.playerOption.webrtcConfig.httpHeaders);
+          },
+          set: function (value) {
+
+            if (value) {
+              if (!this.playerOption.webrtcConfig) {
+                this.playerOption.webrtcConfig = {};
+              }
+              this.playerOption.webrtcConfig.httpHeaders = {};
+              this.httpHeadersInput = '';
+            } else {
+              delete this.playerOption.webrtcConfig.httpHeaders;
+
+              if (_.isEmpty(this.playerOption.webrtcConfig)) {
+
+                delete this.playerOption.webrtcConfig;
+              }
+            }
+
+            this.httpHeadersError = null;
+            this.unLoadPlayer(true);
+            this.makePermanentLink();
           }
         },
         reloadOnConnectionTimeoutCheck: {
