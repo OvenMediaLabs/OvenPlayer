@@ -53,6 +53,13 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
     let connectionStartTime = null;
     let connectedTime = null;
 
+    // SEI parser workers of the current loader, terminated when the loader goes away.
+    // A worker does not end by itself when its peer connection closes.
+    let streamParserWorkers = [];
+
+    // Blob URL of the SEI parser worker script, created once per provider.
+    let streamParserUrl = null;
+
     const device = () => {
         return {
             isMobile: /Android|webOS|iPhone|iPad|iPod|BlackBerry/i.test(navigator.userAgent),
@@ -74,6 +81,15 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
         }
     };
 
+    function terminateStreamParsers() {
+
+        for (let i = 0; i < streamParserWorkers.length; i++) {
+            streamParserWorkers[i].terminate();
+        }
+
+        streamParserWorkers = [];
+    }
+
     function loadWebRTCLoader() {
 
         if (isWebRTC(sourceFile.file, sourceFile.type)) {
@@ -86,6 +102,8 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
                 webrtcLoader.destroy();
                 webrtcLoader = null;
             }
+
+            terminateStreamParsers();
 
             // Receivers that already have the SEI parser, so it is attached only once.
             const parsedReceivers = [];
@@ -103,9 +121,13 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
 
                 parsedReceivers.push(receiver);
 
-                const blob = new Blob([workerScript], { type: 'application/javascript' });
-                const url = URL.createObjectURL(blob);
-                const worker = new Worker(url);
+                if (!streamParserUrl) {
+                    streamParserUrl = URL.createObjectURL(new Blob([workerScript], { type: 'application/javascript' }));
+                }
+
+                const worker = new Worker(streamParserUrl);
+
+                streamParserWorkers.push(worker);
 
                 if ('RTCRtpScriptTransform' in window) {
 
@@ -255,6 +277,8 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
             webrtcLoader = null;
             element.srcObject = null;
         }
+
+        terminateStreamParsers();
     }
 
     that = Provider(spec, playerConfig, function (source) {
@@ -296,6 +320,11 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
         clearTimeout(connectionCheckTimer);
 
         destroyWebRtcLoader();
+
+        if (streamParserUrl) {
+            URL.revokeObjectURL(streamParserUrl);
+            streamParserUrl = null;
+        }
 
         OvenPlayerConsole.log("WEBRTC :  PROVIDER DESTROYED.");
 
