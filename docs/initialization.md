@@ -371,6 +371,17 @@ let player = OvenPlayer.create("player", {sources : [
 ] });
 ```
 
+To play a WHEP (WebRTC-HTTP Egress Protocol) endpoint, set `type` to `"whep"`. WHEP endpoints are plain `http(s)` URLs, so the type is required. WHEP sources are played with WebRTC, and `webrtcConfig` applies to them.
+
+``` title="example"
+let player = OvenPlayer.create("player", {sources : [
+    {
+        type : "whep",
+        file : "https://your.whep.server/stream/whep"
+    }
+] });
+```
+
 ### **tracks**
 
 | **Type**        | Default | Required |
@@ -643,6 +654,30 @@ let player = OvenPlayer.create("player", {
     ],
     webrtcConfig: {
         iceTransportPolicy: "all"
+    }
+);
+```
+
+#### **webrtcConfig.httpHeaders**
+
+| **Type** | Default | Required |
+| -------- | ------- | -------- |
+| Object   | null    | false    |
+
+Adds HTTP headers to every WHEP request. Use it to pass a bearer token, as in the example below. It applies to WHEP sources only.
+
+```javascript
+let player = OvenPlayer.create("player", {
+    sources : [
+        {
+            type : "whep",
+            file : "https://your.whep.server/stream/whep"
+        }
+    ],
+    webrtcConfig: {
+        httpHeaders: {
+            "Authorization": "Bearer your_token"
+        }
     }
 );
 ```

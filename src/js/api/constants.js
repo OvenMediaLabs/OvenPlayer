@@ -113,6 +113,8 @@ export const PLAYER_WEBRTC_INTERNAL_ERROR = 506;
 export const PLAYER_WEBRTC_NETWORK_SLOW = 510;
 export const PLAYER_WEBRTC_UNEXPECTED_DISCONNECT = 511;
 export const PLAYER_WEBRTC_TIMEOUT = 512;
+export const PLAYER_WEBRTC_WHEP_ERROR = 513;
+export const PLAYER_WEBRTC_NO_ICE_CANDIDATE = 514;
 
 export const WARN_MSG_MUTEDPLAY = "Please touch here to turn on the sound.";
 
@@ -287,6 +289,16 @@ export const SYSTEM_TEXT = [
           "code": 512,
           "message": "Connection with low-latency(OME) server failed.",
           "reason": "Connection timeout."
+        },
+        513: {
+          "code": 513,
+          "message": "Connection with low-latency server failed.",
+          "reason": "WHEP request failed."
+        },
+        514: {
+          "code": 514,
+          "message": "Connection with low-latency server failed.",
+          "reason": "No local ICE candidate."
         }
       }
     }
@@ -451,6 +463,16 @@ export const SYSTEM_TEXT = [
           "code": 512,
           "message": "저지연(OME) 서버와 연결에 실패했습니다.",
           "reason": "Connection timeout."
+        },
+        513: {
+          "code": 513,
+          "message": "저지연 서버와 연결에 실패했습니다.",
+          "reason": "WHEP request failed."
+        },
+        514: {
+          "code": 514,
+          "message": "저지연 서버와 연결에 실패했습니다.",
+          "reason": "No local ICE candidate."
         }
       }
     }
@@ -615,6 +637,16 @@ export const SYSTEM_TEXT = [
           "code": 512,
           "message": "Połączenie z serwerem niskiego opóźnienia (OME) nie powiodło się.",
           "reason": "Connection timeout."
+        },
+        513: {
+          "code": 513,
+          "message": "Połączenie z serwerem niskiego opóźnienia nie powiodło się.",
+          "reason": "WHEP request failed."
+        },
+        514: {
+          "code": 514,
+          "message": "Połączenie z serwerem niskiego opóźnienia nie powiodło się.",
+          "reason": "No local ICE candidate."
         }
       }
     }

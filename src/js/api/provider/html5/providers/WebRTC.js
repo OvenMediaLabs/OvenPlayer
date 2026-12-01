@@ -3,7 +3,8 @@
  */
 import Provider from "api/provider/html5/Provider";
 import WebRTCLoader from "api/provider/html5/providers/WebRTCLoader";
-import { isWebRTC } from "utils/validator";
+import WHEPLoader from "api/provider/html5/providers/WHEPLoader";
+import { isWebRTC, isWHEP } from "utils/validator";
 import { errorTrigger } from "api/provider/utils";
 import { PROVIDER_WEBRTC, ERROR, PLAYER_STATE, STATE_IDLE, CONTENT_META_DATA, CONTENT_META_DATA_TYPE_SEI } from "api/constants";
 import { ERRORS, PLAYER_WEBRTC_TIMEOUT } from "../../../constants";
@@ -170,7 +171,11 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
                 };
             }
 
-            webrtcLoader = WebRTCLoader(
+            // Both loaders have the same interface. Only the signaling differs:
+            // OvenMediaEngine WebSocket signaling, or WHEP over HTTP.
+            const Loader = isWHEP(sourceFile.file, sourceFile.type) ? WHEPLoader : WebRTCLoader;
+
+            webrtcLoader = Loader(
                 that,
                 sourceFile.file,
                 loadCallback,

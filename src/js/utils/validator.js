@@ -7,7 +7,15 @@ export const isRtmp = function (file, type) {
 };
 export const isWebRTC = function (file, type) {
     if (file) {
-        return (file.indexOf('ws:') === 0 || file.indexOf('wss:') === 0 || type === 'webrtc');
+        return (file.indexOf('ws:') === 0 || file.indexOf('wss:') === 0 || type === 'webrtc' || isWHEP(file, type));
+    }
+    return false;
+};
+// WHEP endpoints are plain http(s) URLs, so only an explicit type can identify them.
+// isWebRTC() is also true for them: they are played by the WebRTC provider.
+export const isWHEP = function (file, type) {
+    if (file) {
+        return type === 'whep';
     }
     return false;
 };
