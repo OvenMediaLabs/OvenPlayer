@@ -89,9 +89,6 @@ const WHEPLoader = function (provider,
     // Removes the SEI parser from our own video receiver (see acceptCounterOffer).
     let detachStreamParser = null;
 
-    // Lets destroy() cancel a POST that is still in flight.
-    let abortController = null;
-
     // Set once the session is closed, by the player or by an error. Later callbacks are ignored.
     let closed = false;
 
@@ -620,15 +617,18 @@ const WHEPLoader = function (provider,
 
     function handlePostResponse(offer, response, body) {
 
-        if (closed) {
-            return;
-        }
-
         const location = response.headers.get('Location');
 
         if (location) {
             // Location may be relative. Resolve it against the final URL, after redirects.
             sessionUrl = new URL(location, response.url).toString();
+        }
+
+        if (closed) {
+            // Closed while the POST was in flight. The server may have created the session
+            // anyway, so end it now that its URL is known.
+            deleteSession(false);
+            return;
         }
 
         OvenPlayerConsole.log("WHEPLoader POST response : ", response.status, "session URL : ", sessionUrl);
@@ -675,16 +675,13 @@ const WHEPLoader = function (provider,
 
     function postOffer(offer) {
 
-        if (typeof AbortController !== 'undefined') {
-            abortController = new AbortController();
-        }
-
         // 4.7: fetch follows redirects (the endpoint should use 307) and keeps the method and body.
+        // The POST is not aborted when the player closes: the server may already have created
+        // the session, and only the response tells its URL (see handlePostResponse).
         fetch(endpointUrl, {
             method: 'POST',
             headers: createHeaders('application/sdp'),
-            body: offer.sdp,
-            signal: abortController ? abortController.signal : undefined
+            body: offer.sdp
         }).then(function (response) {
 
             return response.text().then(function (body) {
@@ -693,7 +690,7 @@ const WHEPLoader = function (provider,
 
         }).catch(function (error) {
 
-            // Network failure, a CORS rejection, or the abort from destroy().
+            // Network failure or a CORS rejection.
             closePeer(playerError(PLAYER_WEBRTC_WHEP_ERROR, error));
         });
     }
@@ -739,11 +736,6 @@ const WHEPLoader = function (provider,
         window.removeEventListener('pagehide', onPageHide);
 
         clearTimeout(lossCheckTimer);
-
-        if (abortController) {
-            abortController.abort();
-            abortController = null;
-        }
 
         if (peerConnection) {
 
