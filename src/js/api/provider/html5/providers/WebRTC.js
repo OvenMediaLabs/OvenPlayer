@@ -113,10 +113,11 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
             // that completes the negotiation is applied. WebRTCLoader applies the server's offer
             // first, so ontrack (loadCallback) is early enough. WHEPLoader applies the server's
             // answer, so it calls this before that, right after creating the receiver.
+            // Returns a function that removes the parser again, or nothing if none was attached.
             const attachStreamParser = function (receiver) {
 
                 if (!playerConfig.getConfig().parseStream.enabled || parsedReceivers.indexOf(receiver) >= 0) {
-                    return;
+                    return null;
                 }
 
                 parsedReceivers.push(receiver);
@@ -153,6 +154,13 @@ const WebRTC = function (element, playerConfig, adTagUrl) {
                         });
                     }
                 });
+
+                return function () {
+
+                    worker.terminate();
+                    streamParserWorkers.splice(streamParserWorkers.indexOf(worker), 1);
+                    parsedReceivers.splice(parsedReceivers.indexOf(receiver), 1);
+                };
             };
 
             const loadCallback = function (e) {

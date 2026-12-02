@@ -83,6 +83,12 @@ const WHEPLoader = function (provider,
     // Number of local candidates gathered, counted in every flow (trickle or counter-offer).
     let localCandidateCount = 0;
 
+    // The stream handed to loadCallback, holding every received track (see ontrack).
+    let mediaStream = null;
+
+    // Removes the SEI parser from our own video receiver (see acceptCounterOffer).
+    let detachStreamParser = null;
+
     // Lets destroy() cancel a POST that is still in flight.
     let abortController = null;
 
@@ -444,9 +450,10 @@ const WHEPLoader = function (provider,
 
         // The SEI parser (an encoded-frame transform) must be attached before the answer is
         // applied, or frames bypass it. ontrack fires while the answer is applied, which is
-        // too late, so attach it here. loadCallback skips a receiver that already has it.
+        // too late, and attaching after our offer is applied locally is too late in Chrome as
+        // well, so attach it here. loadCallback skips a receiver that already has it.
         if (attachStreamParser) {
-            attachStreamParser(videoTransceiver.receiver);
+            detachStreamParser = attachStreamParser(videoTransceiver.receiver);
         }
 
         peerConnection.onicecandidate = function (e) {
@@ -519,7 +526,18 @@ const WHEPLoader = function (provider,
                 checkPacketLoss();
             }
 
-            loadCallback(e);
+            // WHEP carries a single MediaStream (4.6.2), but a server may still give each track its
+            // own stream id, or none. loadCallback plays e.streams[0], so with separate streams the
+            // second track would replace the first. Collect the tracks into one stream instead.
+            if (!mediaStream) {
+                mediaStream = new MediaStream();
+            }
+
+            if (mediaStream.getTracks().indexOf(e.track) < 0) {
+                mediaStream.addTrack(e.track);
+            }
+
+            loadCallback({ streams: [mediaStream], receiver: e.receiver, track: e.track });
             applyPlayoutDelayHint();
         };
     }
@@ -554,8 +572,20 @@ const WHEPLoader = function (provider,
         const pc = peerConnection;
         let answer = null;
 
-        // Our recvonly transceivers take the server's m-sections of the same kind (JSEP 5.10),
-        // because our own offer was never applied locally.
+        // Applying a remote offer reuses only transceivers created by addTrack(), not the recvonly
+        // ones we added with addTransceiver() for our own offer, so the server's offer gets new
+        // transceivers and ours would stay unused. Stop ours so that only the negotiated ones remain.
+        pc.getTransceivers().forEach(function (transceiver) {
+            transceiver.stop();
+        });
+
+        // The parser on our stopped video receiver would stay idle. loadCallback attaches a new
+        // one to the negotiated receiver (ontrack fires while the server's offer is applied).
+        if (detachStreamParser) {
+            detachStreamParser();
+            detachStreamParser = null;
+        }
+
         pc.setRemoteDescription({ type: 'offer', sdp: offerSdp }).then(function () {
 
             return pc.createAnswer();
