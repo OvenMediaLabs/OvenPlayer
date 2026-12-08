@@ -51,6 +51,19 @@ Update the version in `package.json` and `package-lock.json`, rebuild so `dist/`
 carries the new `__VERSION__`, and commit them together. Match the commit style
 in `git log`. Push before tagging.
 
+## 4a. Point the demo at the release
+
+[demo/demo.html](demo/demo.html) loads the player from jsdelivr with a plain
+`<script>` tag pinned to a version
+(`https://cdn.jsdelivr.net/npm/ovenplayer@<version>/dist/ovenplayer.min.js`).
+During local development that tag may be swapped for the local
+`<script src="../dist/ovenplayer.js">` (the `npm run build` output).
+
+- `grep -n 'ovenplayer@\|\.\./dist/ovenplayer' demo/demo.html`.
+- The CDN tag must be active and pinned to the version being released, and the
+  `../dist/ovenplayer.js` tag must be commented out. Fix either and commit it with
+  the version bump. The pinned URL resolves once the release reaches npm.
+
 ## 5. Write the release notes
 
 - Read the previous two or three releases (`gh release view <tag>`). They are
