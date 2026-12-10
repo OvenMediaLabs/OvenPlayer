@@ -682,6 +682,30 @@ let player = OvenPlayer.create("player", {
 );
 ```
 
+#### **webrtcConfig.preferredVideoFormat**
+
+| **Type** | Default | Required |
+| -------- | ------- | -------- |
+| String   | null    | false    |
+
+Prefers a video codec, such as `"H264"`, `"H265"`, `"VP8"` or `"AV1"`, when the stream has more than one (for example, a playlist with H.264 and VP8 renditions). The name is not case-sensitive. It applies to `webrtc` and `whep` sources. Without it, a WHEP source gets the codec the browser lists first in its offer (VP8 in Chrome), and a `webrtc` source or a WHEP counter-offer follows the order of the server's offer.
+
+The player moves the codec to the front of the SDP it sends: the offer for WHEP, the answer for OvenMediaEngine WebSocket signaling and for a WHEP counter-offer. Which codec is sent is up to the server. OvenMediaEngine sends the preferred codec if the stream has it. If the browser cannot receive the codec, or does not support `RTCRtpTransceiver.setCodecPreferences()`, the option is ignored.
+
+```javascript
+let player = OvenPlayer.create("player", {
+    sources : [
+        {
+            type : "webrtc",
+            file : "ws://source"
+        }
+    ],
+    webrtcConfig: {
+        preferredVideoFormat: "H264"
+    }
+);
+```
+
 ### **hlsConfig**
 
 When playing HLS, you can set hls.js detailed tuning options ([https://github.com/video-dev/hls.js/blob/master/docs/API.md#fine-tuning](https://github.com/video-dev/hls.js/blob/master/docs/API.md#fine-tuning)).

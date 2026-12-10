@@ -11,6 +11,7 @@ import {
     PEER_CONNECTION_PREPARED,
     PEER_CONNECTION_DESTROYED
 } from "api/constants";
+import { preferVideoFormat, preferVideoFormatOnReceivers } from "utils/videoFormat";
 
 /**
  * WHEP (WebRTC-HTTP Egress Protocol) signaling for the WebRTC provider.
@@ -445,6 +446,10 @@ const WHEPLoader = function (provider,
         peerConnection.addTransceiver('audio', { direction: 'recvonly' });
         const videoTransceiver = peerConnection.addTransceiver('video', { direction: 'recvonly' });
 
+        if (preferVideoFormat(videoTransceiver, webrtcConfig.preferredVideoFormat)) {
+            OvenPlayerConsole.log("WHEPLoader preferred video format : ", webrtcConfig.preferredVideoFormat);
+        }
+
         // The SEI parser (an encoded-frame transform) must be attached before the answer is
         // applied, or frames bypass it. ontrack fires while the answer is applied, which is
         // too late, and attaching after our offer is applied locally is too late in Chrome as
@@ -584,6 +589,11 @@ const WHEPLoader = function (provider,
         }
 
         pc.setRemoteDescription({ type: 'offer', sdp: offerSdp }).then(function () {
+
+            // The server's offer created new transceivers, so the preference set on ours is gone.
+            if (preferVideoFormatOnReceivers(pc, webrtcConfig.preferredVideoFormat)) {
+                OvenPlayerConsole.log("WHEPLoader preferred video format : ", webrtcConfig.preferredVideoFormat);
+            }
 
             return pc.createAnswer();
 

@@ -163,8 +163,8 @@
   <!-- hls.js -->
   <script>
     // The list is only a shortcut; any published version can be typed into the demo input.
-    var HLS_VERSIONS = ['1.7.4', '1.7.3', '1.7.2', '1.7.1', '1.7.0', '1.6.19', '1.6.17', '1.6.10', '1.5.20', '1.4.14'];
-    var DEFAULT_HLS_VERSION = '1.7.4';
+    var HLS_VERSIONS = ['1.7.5', '1.7.4', '1.7.3', '1.7.2', '1.7.1', '1.7.0', '1.6.19', '1.6.17', '1.6.10', '1.5.20', '1.4.14'];
+    var DEFAULT_HLS_VERSION = '1.7.5';
 
     var urlOption = null;
 
@@ -688,6 +688,43 @@
                       class="form-text text-danger ms-4"
                       v-if="httpHeadersError"
                     >{{httpHeadersError}}</div>
+                  </fieldset>
+                  <fieldset class="mt-3">
+                    <div class="form-check mb-2">
+                      <input
+                        class="form-check-input"
+                        type="checkbox"
+                        value=""
+                        id="preferredVideoFormatCheck"
+                        v-model="preferredVideoFormatCheck"
+                      />
+                      <label
+                        class="form-check-label"
+                        for="preferredVideoFormatCheck"
+                      >
+                        Preferred Video Format
+                      </label>
+                      <a
+                        href="https://docs.ovenplayer.com/initialization#webrtcconfig.preferredvideoformat"
+                        class="ms-1"
+                        target="_blank"
+                      >
+                        <i class="fas fa-external-link-alt"></i>
+                      </a>
+                    </div>
+                    <div class="ms-4">
+                      <select
+                        :disabled="!preferredVideoFormatCheck"
+                        id="preferredVideoFormatSelect"
+                        class="form-select active"
+                        v-model="preferredVideoFormatSelect"
+                      >
+                        <option
+                          v-for="format in videoFormats"
+                          :value="format"
+                        >{{format}}</option>
+                      </select>
+                    </div>
                   </fieldset>
                 </div>
                 <div class="col-lg-4 border-start border-2 mb-3 mb-lg-0">
@@ -1903,7 +1940,8 @@
           httpHeadersInput: (playerOption.webrtcConfig && playerOption.webrtcConfig.httpHeaders)
             ? JSON.stringify(playerOption.webrtcConfig.httpHeaders, null, 2)
             : '',
-          httpHeadersError: null
+          httpHeadersError: null,
+          videoFormats: ['H264', 'H265', 'VP8', 'AV1']
         }
       },
       methods: {
@@ -2309,6 +2347,45 @@
             this.httpHeadersError = null;
             this.unLoadPlayer(true);
             this.makePermanentLink();
+          }
+        },
+        preferredVideoFormatCheck: {
+          get: function () {
+
+            return !!(this.playerOption.webrtcConfig && this.playerOption.webrtcConfig.preferredVideoFormat);
+          },
+          set: function (value) {
+
+            if (value) {
+              if (!this.playerOption.webrtcConfig) {
+                this.playerOption.webrtcConfig = {};
+              }
+              this.playerOption.webrtcConfig.preferredVideoFormat = this.videoFormats[0];
+            } else {
+              delete this.playerOption.webrtcConfig.preferredVideoFormat;
+
+              if (_.isEmpty(this.playerOption.webrtcConfig)) {
+
+                delete this.playerOption.webrtcConfig;
+              }
+            }
+
+            this.unLoadPlayer(true);
+            this.makePermanentLink();
+          }
+        },
+        preferredVideoFormatSelect: {
+          get: function () {
+
+            return this.preferredVideoFormatCheck ? this.playerOption.webrtcConfig.preferredVideoFormat : this.videoFormats[0];
+          },
+          set: function (value) {
+
+            if (this.preferredVideoFormatCheck) {
+              this.playerOption.webrtcConfig.preferredVideoFormat = value;
+              this.unLoadPlayer(true);
+              this.makePermanentLink();
+            }
           }
         },
         reloadOnConnectionTimeoutCheck: {

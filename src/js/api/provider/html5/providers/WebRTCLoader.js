@@ -1,5 +1,6 @@
 import _ from "underscore";
 import { analUserAgent } from "utils/browser";
+import { preferVideoFormatOnReceivers } from "utils/videoFormat";
 import {
     ERRORS,
     PLAYER_WEBRTC_WS_ERROR,
@@ -364,6 +365,13 @@ const WebRTCLoader = function (provider,
 
         //Set remote description when I received sdp from server.
         peerConnection.setRemoteDescription(new RTCSessionDescription(sdp)).then(function () {
+
+            // OvenMediaEngine sends the first video codec of our answer.
+            const preferredVideoFormat = playerConfig.getConfig().webrtcConfig && playerConfig.getConfig().webrtcConfig.preferredVideoFormat;
+
+            if (preferVideoFormatOnReceivers(peerConnection, preferredVideoFormat)) {
+                OvenPlayerConsole.log("WebRTCLoader preferred video format : ", preferredVideoFormat);
+            }
 
             peerConnection.createAnswer().then(function (desc) {
 
